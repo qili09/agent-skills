@@ -24,9 +24,13 @@ The invocation string may carry two kinds of content, mixed freely; separate the
 shape:
 
 - **Sources** (any number, optional): primary-source pointers for the review — a GitHub
-  repo (`owner/name` or URL), a website or wiki URL, or a document (local file path,
-  project-folder doc, tracker/Confluence link). Repo-looking values are read via
-  `gh api`/clone, URLs are fetched, paths are read from disk.
+  repo (`owner/name` or URL), a website or wiki URL, a document (local file path,
+  project-folder doc, tracker/Confluence link), or a calendar event. Repo-looking values
+  are read via `gh api`/clone, URLs are fetched, paths are read from disk. A Google
+  Calendar link (`calendar.google.com/.../eventedit/<id>`) is a valid source on its own:
+  the `<id>` is base64 of `<eventId> <attendee email>` — decode it, then read the event
+  through the Calendar connector (`get_event`); the agenda or description usually carries
+  the decision framing the review is answering.
 - **The decision question** (optional): any remaining free text is the request itself —
   the decision to review ("should we split X into Y?"). Treat it exactly as if the user
   had asked it in chat; if free text appears both here and in the chat message, read
@@ -97,6 +101,14 @@ and Jira as examples; adapt to whatever SCM and tracker the project actually use
   times, commercial quotes, staffing plans. Record each with source, date, confidence,
   and owner, and keep them visibly distinct from observed evidence in the comparison —
   a forecast presented as a verified fact is the premise-check failing at its own game.
+- **Vendor list prices come from price APIs, not marketing pages**: cloud vendors'
+  pricing pages often refuse automated fetches (403) or render prices client-side, so a
+  fetch returns the page shell with no numbers. Look for the vendor's public price-list
+  API before falling back to quotes or screenshots. Oracle publishes every part number
+  with its list price at
+  `https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD`
+  (Exadata servers, OCPU/ECPU license-included and BYOL; Oracle states Database@AWS is
+  priced the same as OCI). Record the API, the date, and the currency next to each figure.
 
 Report what you verified, what contradicted the framing, and what you could not verify.
 Unverifiable claims stay in the analysis but are explicitly marked ("unconfirmed — verify

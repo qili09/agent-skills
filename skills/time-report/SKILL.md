@@ -74,7 +74,10 @@ Decisions and evidence behind the design: [PLAN.md](PLAN.md).
    not set). **Date the worklog with the current date/time** (user rule, 2026-09-22): pass
    "now" (UTC ISO) as `<started-iso>`, not the allocation's historical `started` — entries
    land on today's timesheet row where the user looks for them, even when the session's
-   work stretched over earlier days. Use `rounded_seconds` (or `unlogged_rounded_seconds`
+   work stretched over earlier days. "Today" is the **local** calendar day: the script
+   converts the timestamp to local time before deriving Tempo's start date, so a
+   late-evening post (e.g. 20:13 local = 03:13Z next day) stays on the day the work was
+   done (rule, 2026-11-05). Never hand-shift the timestamp to compensate. Use `rounded_seconds` (or `unlogged_rounded_seconds`
    for a continued session):
    ```bash
    python3 scripts/post_worklog.py post <ISSUE> <seconds> <now-iso> "<description>" \

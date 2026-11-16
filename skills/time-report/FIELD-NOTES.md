@@ -19,3 +19,4 @@ Entry format:
 <!-- No open notes. -->
 <!-- 2026-09-09 Jira-native worklog leaves Tempo billing key empty: codified (Tempo REST posting path, SKILL.md step 6 + Guardrails). -->
 <!-- 2026-10-29 nudge never reached the model: codified (hook additionalContext + stop_hook_active guard, 120-min cooldown, post_worklog extend/mark, SKILL.md description + step 6 + Nudge section). -->
+<!-- 2026-11-05 late-evening UTC 'now' filed under the next day: codified (post_worklog derives Tempo startDate in local time; SKILL.md step 6). -->

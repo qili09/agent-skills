@@ -154,7 +154,9 @@ def post(issue, seconds, started, description, session=None, dry=False, attrs=No
             policy = cfg.get("billing_key_policy")
             sys.exit(f"billing key required (policy {policy}): pass --attr {bk}=<value>  choices: {choices}  "
                      f"(or --no-billing-key to post without one)")
-        dt = datetime.fromisoformat(started.replace("Z", "+00:00")).astimezone(timezone.utc)
+        # Tempo files the entry under startDate; derive it in the *local* timezone so a late-evening
+        # post does not land on the next calendar day (field note 2026-11-05: 20:13 MST = 03:13Z).
+        dt = datetime.fromisoformat(started.replace("Z", "+00:00")).astimezone()
         body = {
             "issueId": int(jira_issue_id(issue)),
             "timeSpentSeconds": int(seconds),
@@ -171,7 +173,7 @@ def post(issue, seconds, started, description, session=None, dry=False, attrs=No
         tid = r.get("tempoWorklogId")
         jira_wid = jira_id_for_tempo(tid) if tid else None
         entry = {"posted_at": datetime.now(timezone.utc).isoformat(), "session_id": session, "issue": issue,
-                 "seconds": int(seconds), "started": f"{body['startDate']}T{body['startTime']}Z",
+                 "seconds": int(seconds), "started": dt.isoformat(),
                  "worklog_id": str(jira_wid) if jira_wid else None, "tempo_worklog_id": tid,
                  "attributes": attrs, "description": description, "via": "tempo"}
         ledger_append(entry)

@@ -23,4 +23,6 @@ v3 `search/jql` fallback (Phase 5), `gh api` URL quoting (Phase 1), unconditiona
 launch (Phase 2), and the literal observed-behaviour pass (Phase 1) (commits 3857805,
 d24a536); and the 2026-09-15 PROJ-20223 second-round notes — replay the reviewer's probe
 set against the new implementation, and carry untestable forcing facts as
-"claimed — unverified here" (Phase 1)._
+"claimed — unverified here" (Phase 1); and the two 2026-11-16 notes — a calendar-event
+link as a valid source with its base64 decode step (Arguments), and vendor price APIs over
+blocked pricing pages, with the OCI price-list endpoint (Phase 1)._
