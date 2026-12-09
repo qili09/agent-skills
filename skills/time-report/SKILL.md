@@ -36,6 +36,12 @@ Decisions and evidence behind the design: [PLAN.md](PLAN.md).
    **compaction summaries** (user-role records flagged `isCompactSummary`, text beginning
    "This session is being continued…") — they recount context, not work (rule, 2026-11-19).
    A session with no user-authored key yields no allocations: ask which story, never guess.
+   **Bookkeeping messages nominate nothing** (rule, 2026-12-08): a user message that is itself
+   about already-logged time — "mark them", "I logged X manually", "already entered", "don't
+   log" — names stories without working on them; the script ignores its keys. **Late mention**
+   (same rule): when the only story's first mention is the session's *last* user message, the
+   time predates the mention and the allocation is flagged `late_mention` — ask which story
+   to charge instead of posting (the nudge already says so in that case).
    **Continued sessions** (rule, 2026-11-20): after a compaction — typically when the project
    folder was renamed — the transcript carries on under a new session id. The script reads
    the predecessor id from the compaction record and excludes active time before the

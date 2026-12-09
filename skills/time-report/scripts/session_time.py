@@ -20,6 +20,10 @@ Rules (approved 2026-09-09):
     entry instead of adding a second one for the same day.
   * (2026-11-19) Compaction summaries are user-role records but recount context, not work: they
     never nominate a story (flag `isCompactSummary`, or text starting with the continuation preamble).
+  * (2026-12-08) A user message that is itself an instruction about already-logged time ("mark
+    them", "I logged X manually", "already entered", "don't log") nominates nothing; and a story
+    whose first mention is the session's *last* user message is flagged `late_mention` — the
+    nudge then asks which story to charge instead of posting.
   * (2026-11-20) A session that continues under a new id (compaction, often after a project-folder
     rename) names its predecessor in the compaction record's `session_id`; active time before the
     predecessor's last ledger post is excluded (`lineage` in the output) so it is not charged twice.
@@ -53,6 +57,11 @@ def is_issue_key(key):
 SYSREM_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 CMD_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.S)
 COMPACT_PREAMBLE = "This session is being continued from a previous conversation"
+# A message that tells the skill about time already logged (or not to log) is bookkeeping, not work.
+ALREADY_LOGGED_RE = re.compile(
+    r"\bmark(?:ed)?\s+(?:them|it|this|that|these|those|[A-Z][A-Z0-9]{1,9}-\d{1,6})\b"
+    r"|\blogged\b[^.\n]{0,80}?\bmanually\b|\bmanually\s+(?:logged|entered)\b"
+    r"|\balready\s+(?:logged|entered)\b|\b(?:don'?t|do not)\s+log\b|\bnot\s+billable\b", re.I)
 
 
 def parse_ts(s):
@@ -146,9 +155,13 @@ def analyse(path, gap_min=20, round_min=15):
     # Pass 1: which story is "current" at each record, plus mention counts.
     counts, cmd_keys, current = {}, set(), None
     current_at = []
-    for r in recs:
+    first_idx, last_user_idx = {}, None
+    for i, r in enumerate(recs):
         t = user_text(r)
+        if t and ALREADY_LOGGED_RE.search(t):
+            t = ""  # bookkeeping instruction about already-logged time: nominates nothing (2026-12-08)
         if t:
+            last_user_idx = i
             keys_here = []
             for m in CMD_ARGS_RE.findall(t):
                 for k in filter(is_issue_key, KEY_RE.findall(m)):
@@ -158,6 +171,8 @@ def analyse(path, gap_min=20, round_min=15):
             for k in filter(is_issue_key, KEY_RE.findall(t)):
                 counts[k] = counts.get(k, 0) + 1
                 keys_here.append(k)
+            for k in keys_here:
+                first_idx.setdefault(k, i)
             if keys_here:
                 # switch to the first key named in this message unless the current story is also named
                 if current not in keys_here:
@@ -219,6 +234,8 @@ def analyse(path, gap_min=20, round_min=15):
             "unlogged_human": human(rem_rounded) if rem_rounded else "0m",
             "extendable": ext,
             "extend_to_seconds": (ext["seconds_so_far"] + rem_rounded) if ext else None,
+            # first named only in the session's last user message: the time predates the mention (2026-12-08)
+            "late_mention": first_idx.get(k) is not None and first_idx.get(k) == last_user_idx and len(active_by) == 1,
         })
     primary = allocations[0]["issue"] if allocations else None
     return {
@@ -317,6 +334,17 @@ def nudge(path, stop_hook_active=False, min_active_min=1, cooldown_min=120):
     state[r["session_id"]] = now
     os.makedirs(os.path.dirname(NUDGE_STATE), exist_ok=True)
     json.dump(state, open(NUDGE_STATE, "w"))
+    if all(a.get("late_mention") for a in pending):
+        state[r["session_id"]] = now
+        os.makedirs(os.path.dirname(NUDGE_STATE), exist_ok=True)
+        json.dump(state, open(NUDGE_STATE, "w"))
+        a = pending[0]
+        text = (f"time-report nudge: {a['unlogged_human']} of unlogged work in this session, but the only story "
+                f"named ({a['issue']}) first appears in the last user message, so the time may not belong to it. "
+                f"Ask the user which story to charge (or none); do not post until they answer. "
+                f"transcript: {path}; session: {r['session_id']}.")
+        return {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": text}}
+
     def describe(a):
         s = f"{a['unlogged_human']} on {a['issue']}"
         if a.get("extendable"):

@@ -22,3 +22,4 @@ Entry format:
 <!-- 2026-11-05 late-evening UTC 'now' filed under the next day: codified (post_worklog derives Tempo startDate in local time; SKILL.md step 6). -->
 <!-- 2026-11-19 compaction summary nominated a story: codified (session_time.py skips isCompactSummary/preamble records; SKILL.md step 2 + Guardrails). -->
 <!-- 2026-11-20 transcript continued under a new session id after a folder rename: codified (session_time.py predecessor lineage + covered_until cutoff, `lineage` output; SKILL.md step 2). -->
+<!-- 2026-12-08 mark instruction nominated the story it marked: codified (session_time.py ALREADY_LOGGED_RE + late_mention flag, nudge asks instead of posting; SKILL.md step 2). -->
