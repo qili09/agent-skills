@@ -32,7 +32,15 @@ Decisions and evidence behind the design: [PLAN.md](PLAN.md).
    gaps ≤ 20 min between consecutive records; time is charged to the story the conversation
    was on at that moment (a user message naming a story switches it); each story is rounded
    to 15 min with a 15-min floor. Keys come only from user-authored text (slash-command args
-   weigh ×3); assistant output and tool results never nominate a story. Whole-session totals
+   weigh ×3); assistant output and tool results never nominate a story, and neither do
+   **compaction summaries** (user-role records flagged `isCompactSummary`, text beginning
+   "This session is being continued…") — they recount context, not work (rule, 2026-11-19).
+   A session with no user-authored key yields no allocations: ask which story, never guess.
+   **Continued sessions** (rule, 2026-11-20): after a compaction — typically when the project
+   folder was renamed — the transcript carries on under a new session id. The script reads
+   the predecessor id from the compaction record and excludes active time before the
+   predecessor's last ledger post; `lineage` in the output shows what was excluded. Do not
+   patch this by hand with `mark`. Whole-session totals
    (`primary_issue`, `rounded_human`) are also returned for reference.
 3. **Reconcile with the arguments.** An explicit `ISSUE-KEY`, duration, or description on
    the command line overrides the computed value (with `--issue KEY` the whole session is
@@ -138,8 +146,9 @@ touched a story gets logged; work under 15 minutes is logged as 15 minutes.
 - A worklog is visible to the whole project — post autonomously (user rule, 2026-09-22)
   but always report exactly what was posted immediately afterwards, and undo on any veto;
   the ledger prevents double-posting the same session slice.
-- Never log time to a key that appears only in tool output, search results, or sibling
-  tickets read for context; the transcript ranking already excludes those sources.
+- Never log time to a key that appears only in tool output, search results, sibling
+  tickets read for context, or compaction summaries; the transcript ranking already
+  excludes those sources.
 - Time is rounded, not padded: report the raw `active_seconds` if the user asks.
 - Tokens: Jira via the mcp-atlassian OAuth file (auto-refresh; if 401 twice the refresh
   token is dead — see the mcp-atlassian OAuth memory note); Tempo via

@@ -18,6 +18,11 @@ Rules (approved 2026-09-09):
   * (2026-10-29) A story already posted via Tempo *today* from this session is "extendable": the
     allocation names that Tempo worklog id and the new total, so the skill updates the existing
     entry instead of adding a second one for the same day.
+  * (2026-11-19) Compaction summaries are user-role records but recount context, not work: they
+    never nominate a story (flag `isCompactSummary`, or text starting with the continuation preamble).
+  * (2026-11-20) A session that continues under a new id (compaction, often after a project-folder
+    rename) names its predecessor in the compaction record's `session_id`; active time before the
+    predecessor's last ledger post is excluded (`lineage` in the output) so it is not charged twice.
 """
 import json, os, re, sys, time
 from datetime import datetime, timezone
@@ -47,6 +52,7 @@ def is_issue_key(key):
     return proj in allow if allow else True
 SYSREM_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 CMD_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.S)
+COMPACT_PREAMBLE = "This session is being continued from a previous conversation"
 
 
 def parse_ts(s):
@@ -57,6 +63,8 @@ def user_text(rec):
     """Return user-authored text from a transcript record, or '' if none."""
     if rec.get("type") != "user":
         return ""
+    if rec.get("isCompactSummary"):
+        return ""  # compaction summary: context recap, never a story nomination (2026-11-19)
     msg = rec.get("message") or {}
     content = msg.get("content")
     parts = []
@@ -70,6 +78,8 @@ def user_text(rec):
     text = "\n".join(parts)
     text = SYSREM_RE.sub("", text)
     if "[SYSTEM NOTIFICATION" in text or "<task-notification>" in text:
+        return ""
+    if text.lstrip().startswith(COMPACT_PREAMBLE):
         return ""
     return text
 
@@ -86,6 +96,36 @@ def load(path):
                 recs.append(d)
     recs.sort(key=lambda r: r["timestamp"])
     return recs
+
+
+def predecessor_sessions(recs, session_id):
+    """Session ids this transcript continues from: the compaction record written at a hand-over
+    carries the *old* id in `session_id` next to the new `sessionId` (observed 2026-11-20)."""
+    out = []
+    for r in recs:
+        if r.get("isCompactSummary"):
+            old = r.get("session_id")
+            if old and old != session_id and old != r.get("sessionId") and old not in out:
+                out.append(old)
+    return out
+
+
+def covered_until(pred_sessions):
+    """Latest ledger post made under any predecessor session: everything before it is already
+    charged (the predecessor posted its full remainder at that moment)."""
+    if not pred_sessions or not os.path.exists(LEDGER):
+        return None
+    latest = None
+    with open(LEDGER) as fh:
+        for line in fh:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if e.get("session_id") in pred_sessions and e.get("posted_at"):
+                t = parse_ts(e["posted_at"])
+                latest = t if latest is None or t > latest else latest
+    return latest
 
 
 def analyse(path, gap_min=20, round_min=15):
@@ -126,6 +166,11 @@ def analyse(path, gap_min=20, round_min=15):
     first_story = next((c for c in current_at if c), None)
     current_at = [c or first_story for c in current_at]
 
+    # Lineage: time already charged under a predecessor session is excluded (2026-11-20).
+    preds = predecessor_sessions(recs, session_id)
+    cutoff = covered_until(preds)
+    excluded = 0.0
+
     # Pass 2: charge gaps to the story current at the *start* of each gap.
     active_by = {}
     seen_by = {}
@@ -133,6 +178,9 @@ def analyse(path, gap_min=20, round_min=15):
     for i in range(len(ts) - 1):
         gap = (ts[i + 1] - ts[i]).total_seconds()
         if 0 <= gap <= gap_min * 60:
+            if cutoff and ts[i] < cutoff:
+                excluded += gap
+                continue
             active += gap
             k = current_at[i]
             if k:
@@ -189,6 +237,8 @@ def analyse(path, gap_min=20, round_min=15):
         "referenced_issues": [k for k in sorted(counts, key=lambda k: -counts[k]) if k not in active_by],
         "allocations": allocations,
         "already_logged": logged_for(session_id, primary),
+        "lineage": ({"predecessor_sessions": preds, "covered_until": cutoff.isoformat(),
+                     "excluded_seconds": int(excluded)} if cutoff else None),
     }
 
 

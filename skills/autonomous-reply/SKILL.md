@@ -25,7 +25,7 @@ argument is a context source. Interpret each by shape — never ask the user to 
 
 | Pointer shape | Interpreted as | Read via |
 |---|---|---|
-| `mail.google.com` URL, `msg-f:`/`thread-f:` id | Gmail thread | Gmail connector (`get_thread`); Gmail permalinks embed decimal ids — convert decimal→hex to get the API thread id |
+| `mail.google.com` URL, `msg-f:`/`thread-f:` id | Gmail thread | Gmail connector (`get_thread`); Gmail permalinks embed decimal ids — convert decimal→hex to get the API thread id. Attachments need the RAW-message path (Phase 3); a no-reply sender changes the delivery route (Phase 6) |
 | Gmail *calendar invitation* email | Gmail thread with one message | Gmail connector as above; check the user's calendar for the slot before drafting (see Phase 2) |
 | `*.slack.com/archives/<channel>/p<ts>` or channel id | Slack message/thread | Slack connector read tools (thread, channel history, user profiles) |
 | Issue key (`ABC-123`) or `*.atlassian.net/browse/...` | Jira issue | Tracker MCP (`jira_get_issue` + comments + links) or direct REST |
@@ -69,7 +69,10 @@ the user specifically versus to others. For a Jira issue: description, acceptanc
 all comments, linked issues, and the parent epic. A reply that repeats what someone already
 said, answers a question aimed at someone else, or contradicts an earlier message in the same
 thread is worse than no reply. Note who the audience is — a thread with directors or external
-parties on it changes how much detail and hedging is appropriate.
+parties on it changes how much detail and hedging is appropriate. If the sole message comes
+from a no-reply or system address (a platform notification, an automated card or survey
+invitation), there is no human recipient at all — note it now, because it changes the
+delivery route in Phase 6.
 
 A calendar-invitation email is a thread with one message, but the "thread state" lives in the
 user's calendar, not the mailbox: check the invited slot there before drafting. If the event
@@ -94,6 +97,14 @@ field from the saved tool-result JSON, and parse the workbook with stdlib `zipfi
 matching `xl/worksheets/sheetN.xml` for cells, `xl/sharedStrings.xml` for their text
 (openpyxl is usually not installed). Full cell text comes back intact.
 
+Email attachments need the same kind of detour. The Gmail connector exposes attachment
+metadata but has no download tool. Fetch the message with `get_message` and
+`messageFormat: RAW` (the oversized result is saved to a tool-results file), base64url-decode
+the `raw` field, parse the MIME with the stdlib `email` module, and write the attachment part
+to the scratchpad. A `.docx` under review gives up its tracked changes and reviewer comments
+with `zipfile` plus a regex pass over `word/document.xml` (`w:ins` / `w:del` runs) and
+`word/comments.xml` — read those, not just the visible text, before replying about a redline.
+
 ## Phase 4 — Classify what the sender actually asks
 
 The ask's type drives the draft's shape:
@@ -106,6 +117,10 @@ The ask's type drives the draft's shape:
   concerns, effort sanity, open questions. Raise only the ones that matter for this item.
 - **Acknowledge / confirm** — short and decisive; confirm exactly what was asked, state the
   basis in one line, stop.
+- **Invitation with a document attached** (a redlined contract, a design to review before
+  the meeting) — the substantive ask is "review this first". Confirm attendance in one
+  line, then pre-circulate the user's input per open item (each redline, each question) so
+  the meeting starts from positions rather than from reading.
 - **Action request** — commit with a concrete next step and timeframe, or push back with
   reasons. Never a vague "I'll look into it".
 
@@ -124,7 +139,11 @@ identify the agent: no attribution, no meta-commentary about how the reply was p
 ## Phase 6 — Deliver through the channel rule
 
 - **Gmail**: create the draft reply on the thread (correct recipients, reply-all only when
-  the thread expects it) and report the draft's location/id. Do not send.
+  the thread expects it) and report the draft's location/id. Do not send. **Exception — no
+  human recipient**: when the sole message's sender is a no-reply or system address, a draft
+  reply goes nowhere. The real "reply" is text entered on the platform the notification came
+  from, so output it paste-ready in chat instead (after any mailbox lookup needed for
+  context, such as how the user knows the person named), and create no draft.
 - **Slack / Google Chat / Jira**: output the final text as a clearly marked paste-ready
   block — the last thing in the response, easy to copy whole. The user posts it.
 
