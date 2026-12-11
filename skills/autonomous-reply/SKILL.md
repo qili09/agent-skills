@@ -1,7 +1,7 @@
 ---
 name: autonomous-reply
 description: Autonomously answer an inbound message on any communication channel — reply to a Gmail thread, respond to a Slack or Google Chat message, or assess a Jira issue and draft the comment — grounding the response in supplied context sources (Google Drive docs, local files, GitHub repos, other tickets). Use this whenever there is an inbound message to answer and the user points at it — "reply to this email", "respond to Richard's Slack message", "assess this Jira story and add my comment", "draft a response to X, here's the background doc" — even if they never name the skill. The skill auto-selects tone, format, and delivery route per channel so the user never has to re-explain them. Also use it when the follow-up to a thread or meeting notes is a new tracker issue — "create a ticket from these notes and link it to ABC-123" — since the issue is grounded in the same sources the same way. Do NOT use it for composing brand-new outbound messages with no inbound message to answer (ordinary drafting), and do NOT use it when the message is really asking to weigh technical options or validate a decision — that is architecture-decision-review's job; this skill answers messages, that one evaluates decisions.
-argument-hint: "[message-pointer] [context-source ...] — message: Gmail/Slack/Chat URL, thread id, or Jira key; context: Drive URL, local path, GitHub repo, ticket/page key"
+argument-hint: "[message-pointer] [context-source ...] — pointers only, no verb needed: invoking the skill means \"draft the reply\". message: Gmail/Slack/Chat URL, thread id, or Jira key; context: Drive URL, local path, GitHub repo, ticket/page key"
 ---
 
 # Autonomous Reply
@@ -20,6 +20,13 @@ a pointer to the message and pointers to the context.
 
 Pointers passed at invocation: $ARGUMENTS
 
+**Invoking the skill is the instruction.** The default action is always "draft the reply to
+the message pointed at, grounded in the other pointers" — the user never has to type
+"draft", "reply", "respond" or any other verb (user rule, 2026-12-10). Arguments are pointers
+only. Never ask what to do with a message or whether a reply is wanted; go straight to
+Phase 1 and come back with a draft. Free text, when present, refines *how* to reply (an angle,
+a constraint, a decision already made), not *whether* to.
+
 The first pointer that resolves to a message/thread is the thing being answered; every other
 argument is a context source. Interpret each by shape — never ask the user to classify them:
 
@@ -36,7 +43,8 @@ argument is a context source. Interpret each by shape — never ask the user to 
 | Confluence/wiki URL, other ticket key | Context: page/ticket | Tracker/wiki MCP |
 
 Ambiguous pointers (a bare name that could be several repos, a key in an unknown tracker) are
-asked about, never guessed. With no arguments at all, infer the message and context from the
+asked about, never guessed — that is the only kind of question the invocation may trigger
+before a draft exists. With no arguments at all, infer the message and context from the
 conversation so far — the user often pastes a link or message right before invoking.
 
 ## Channel matrix — tone and delivery are decided here, once
